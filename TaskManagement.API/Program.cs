@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using TaskManagement.Application;
 using TaskManagement.Infrastructure;
 
@@ -7,7 +8,14 @@ builder.Services
     .AddApplication(builder.Configuration["MediatR:LicenseKey"])
     .AddInfrastructure(builder.Configuration);
 
-builder.Services.AddControllers();
+builder.Services
+    .AddControllers()
+    .AddJsonOptions(options =>
+        options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+
+// Dokumenti OpenAPI lexon këto opsione JSON, që enum-et të shfaqen si tekst (Low/Medium/High)
+builder.Services.ConfigureHttpJsonOptions(options =>
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
