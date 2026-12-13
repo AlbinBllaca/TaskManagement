@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using TaskManagement.API.ErrorHandling;
 using TaskManagement.Application;
 using TaskManagement.Infrastructure;
 
@@ -18,7 +19,16 @@ builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddOpenApi();
 
+// ProblemDetails (RFC 9457) për çdo gabim, me traceId për debug
+builder.Services.AddProblemDetails(options =>
+    options.CustomizeProblemDetails = context =>
+        context.ProblemDetails.Extensions["traceId"] = context.HttpContext.TraceIdentifier);
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+
 var app = builder.Build();
+
+app.UseExceptionHandler();
+app.UseStatusCodePages();
 
 if (app.Environment.IsDevelopment())
 {

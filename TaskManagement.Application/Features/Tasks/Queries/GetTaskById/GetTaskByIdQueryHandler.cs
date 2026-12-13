@@ -1,15 +1,16 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using TaskManagement.Application.Common.Interfaces;
+using TaskManagement.Application.Common.Results;
 
 namespace TaskManagement.Application.Features.Tasks.Queries.GetTaskById;
 
 internal sealed class GetTaskByIdQueryHandler(IAppDbContext db)
-    : IRequestHandler<GetTaskByIdQuery, TaskDetailsDto?>
+    : IRequestHandler<GetTaskByIdQuery, Result<TaskDetailsDto>>
 {
-    public async Task<TaskDetailsDto?> Handle(GetTaskByIdQuery request, CancellationToken cancellationToken)
+    public async Task<Result<TaskDetailsDto>> Handle(GetTaskByIdQuery request, CancellationToken cancellationToken)
     {
-        return await db.Tasks
+        var task = await db.Tasks
             .AsNoTracking()
             .Where(task => task.Id == request.Id)
             .Select(task => new TaskDetailsDto(
@@ -23,5 +24,12 @@ internal sealed class GetTaskByIdQueryHandler(IAppDbContext db)
                 task.UpdatedAtUtc,
                 task.CompletedAtUtc))
             .FirstOrDefaultAsync(cancellationToken);
+
+        if (task is null)
+        {
+            return TaskErrors.NotFound(request.Id);
+        }
+
+        return task;
     }
 }
