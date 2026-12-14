@@ -5,7 +5,7 @@ using TaskManagement.Domain.Entities;
 namespace TaskManagement.Infrastructure.Persistence;
 
 public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
-    : DbContext(options), IAppDbContext
+          : DbContext(options), IAppDbContext
 {
     public DbSet<TaskItem> Tasks => Set<TaskItem>();
 
@@ -14,4 +14,5 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
         base.OnModelCreating(modelBuilder);
     }
+
 }
