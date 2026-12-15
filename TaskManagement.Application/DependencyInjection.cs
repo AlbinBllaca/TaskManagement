@@ -1,5 +1,6 @@
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
+using TaskManagement.Application.Behaviors;
 
 namespace TaskManagement.Application;
 
@@ -19,6 +20,11 @@ public static class DependencyInjection
             {
                 cfg.LicenseKey = mediatRLicenseKey;
             }
+
+            // Rendi ka rëndësi: i pari i regjistruar është shtresa më e jashtme
+            cfg.AddOpenBehavior(typeof(LoggingBehavior<,>));
+            cfg.AddOpenBehavior(typeof(ValidationBehavior<,>));
+            cfg.AddOpenBehavior(typeof(PerformanceBehavior<,>));
         });
 
         services.AddValidatorsFromAssembly(assembly, includeInternalTypes: true);

@@ -1,8 +1,12 @@
-using FluentValidation;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
+using TaskManagement.API.Contracts.Tasks;
 using TaskManagement.Application.Common.Models;
+using TaskManagement.Application.Common.Results;
+using TaskManagement.Application.Features.Tasks.Commands.ChangeTaskStatus;
 using TaskManagement.Application.Features.Tasks.Commands.CreateTask;
+using TaskManagement.Application.Features.Tasks.Commands.DeleteTask;
+using TaskManagement.Application.Features.Tasks.Commands.UpdateTask;
 using TaskManagement.Application.Features.Tasks.Queries.Common;
 using TaskManagement.Application.Features.Tasks.Queries.GetAllTasks;
 using TaskManagement.Application.Features.Tasks.Queries.GetTaskById;
@@ -23,24 +27,19 @@ public sealed class TasksController(ISender sender) : ControllerBase
         [FromQuery] int pageSize = 20,
         CancellationToken cancellationToken = default)
     {
-        var query = new GetAllTasksQuery(page, pageSize);
+        var tasks = await sender.Send(new GetAllTasksQuery(page, pageSize), cancellationToken);
 
-        if (await ValidateAsync(query, cancellationToken) is { } problem)
-        {
-            return ValidationProblem(problem);
-        }
-
-        return Ok(await sender.Send(query, cancellationToken));
+        return Ok(tasks);
     }
 
     [HttpGet("{id:guid}")]
     [ProducesResponseType<TaskDetailsDto>(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken)
     {
-        var task = await sender.Send(new GetTaskByIdQuery(id), cancellationToken);
+        var result = await sender.Send(new GetTaskByIdQuery(id), cancellationToken);
 
-        return task is null ? NotFound() : Ok(task);
+        return result.IsSuccess ? Ok(result.Value) : ErrorResult(result.Error);
     }
 
     [HttpGet("status/{status}")]
@@ -52,37 +51,68 @@ public sealed class TasksController(ISender sender) : ControllerBase
         [FromQuery] int pageSize = 20,
         CancellationToken cancellationToken = default)
     {
-        var query = new GetTasksByStatusQuery(status, page, pageSize);
+        var tasks = await sender.Send(new GetTasksByStatusQuery(status, page, pageSize), cancellationToken);
 
-        if (await ValidateAsync(query, cancellationToken) is { } problem)
-        {
-            return ValidationProblem(problem);
-        }
-
-        return Ok(await sender.Send(query, cancellationToken));
+        return Ok(tasks);
     }
 
     [HttpPost]
     [ProducesResponseType<CreateTaskResponse>(StatusCodes.Status201Created)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> Create(CreateTaskCommand command, CancellationToken cancellationToken)
+    public async Task<IActionResult> Create(CreateTaskRequest request, CancellationToken cancellationToken)
     {
-        if (await ValidateAsync(command, cancellationToken) is { } problem)
-        {
-            return ValidationProblem(problem);
-        }
+        var command = new CreateTaskCommand(request.Title, request.Description, request.Priority, request.DueDate);
 
         var id = await sender.Send(command, cancellationToken);
 
         return CreatedAtAction(nameof(GetById), new { id }, new CreateTaskResponse(id));
     }
 
-    // PËRKOHËSISHT: e gjithë kjo metodë zhduket në Fazën 7 (ValidationBehavior)
-    private async Task<ValidationProblemDetails?> ValidateAsync<T>(T request, CancellationToken cancellationToken)
+    [HttpPut("{id:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Update(Guid id, UpdateTaskRequest request, CancellationToken cancellationToken)
     {
-        var validator = HttpContext.RequestServices.GetRequiredService<IValidator<T>>();
-        var result = await validator.ValidateAsync(request, cancellationToken);
+        var command = new UpdateTaskCommand(id, request.Title, request.Description, request.Priority, request.DueDate);
 
-        return result.IsValid ? null : new ValidationProblemDetails(result.ToDictionary());
+        var result = await sender.Send(command, cancellationToken);
+
+        return result.IsSuccess ? NoContent() : ErrorResult(result.Error);
     }
+
+    [HttpPatch("{id:guid}/status")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> ChangeStatus(Guid id, ChangeTaskStatusRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new ChangeTaskStatusCommand(id, request.Status), cancellationToken);
+
+        return result.IsSuccess ? NoContent() : ErrorResult(result.Error);
+    }
+
+    [HttpDelete("{id:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new DeleteTaskCommand(id), cancellationToken);
+
+        return result.IsSuccess ? NoContent() : ErrorResult(result.Error);
+    }
+
+    // Kthen një Error të pritshëm në ProblemDetails (RFC 9457) me status-kodin e duhur
+    private ObjectResult ErrorResult(Error error) =>
+        Problem(
+            statusCode: error.Type switch
+            {
+                ErrorType.Validation => StatusCodes.Status400BadRequest,
+                ErrorType.NotFound => StatusCodes.Status404NotFound,
+                ErrorType.Conflict => StatusCodes.Status409Conflict,
+                _ => StatusCodes.Status500InternalServerError
+            },
+            title: error.Code,
+            detail: error.Description);
 }
