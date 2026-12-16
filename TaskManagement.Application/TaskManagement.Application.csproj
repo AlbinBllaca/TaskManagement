@@ -16,4 +16,9 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <!-- Handler-at dhe validatorët janë internal: vetëm projekti i testeve lejohet t'i shohë -->
+    <InternalsVisibleTo Include="TaskManagement.Application.Tests" />
+  </ItemGroup>
+
 </Project>

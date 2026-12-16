@@ -1,4 +1,8 @@
 <Solution>
+  <Folder Name="/tests/">
+    <Project Path="tests/TaskManagement.Application.Tests/TaskManagement.Application.Tests.csproj" />
+    <Project Path="tests/TaskManagement.Domain.Tests/TaskManagement.Domain.Tests.csproj" />
+  </Folder>
   <Project Path="TaskManagement.API/TaskManagement.API.csproj" />
   <Project Path="TaskManagement.Application/TaskManagement.Application.csproj" />
   <Project Path="TaskManagement.Domain/TaskManagement.Domain.csproj" />
